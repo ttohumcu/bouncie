@@ -2,7 +2,7 @@
   "totals": {
     "trips_all": 1201,
     "trips_7d": 0,
-    "trips_30d": 1,
+    "trips_30d": 0,
     "miles_all": 10186.2,
     "miles_7d": 0.0,
     "miles_30d": 0.0,
@@ -2395,5 +2395,5 @@
     }
   ],
   "vehicle_count": 1,
-  "updated_at": "2026-12-02T13:19:57.376590+00:00"
+  "updated_at": "2026-12-03T17:36:03.345398+00:00"
 }
