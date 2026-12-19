@@ -7,6 +7,41 @@ const fmtDate = (iso) => {
 const fmtNum = (n, digits = 1) =>
   typeof n === "number" ? n.toLocaleString(undefined, { maximumFractionDigits: digits }) : "—";
 
+const FLEET = {
+  cls550: {
+    id: "cls550",
+    vin: "WDDLJ9BB2GA167645",
+    displayName: "2016 Mercedes-Benz CLS 550 4MATIC",
+    shortName: "2016 CLS 550",
+    photo: "assets/cls550.png",
+    photoFallback: "assets/cls550-placeholder.svg",
+    heading: "Vehicle (current)",
+    files: {
+      vehicles: "cls550_vehicles",
+      trips: "cls550_trips",
+      stats: "cls550_stats",
+      history: "cls550_vehicle_history",
+    },
+  },
+  accord: {
+    id: "accord",
+    vin: "1HGCY2F56PA059578",
+    displayName: "2023 Honda Accord Hybrid Sport",
+    shortName: "2023 Accord",
+    photo: "assets/car.png",
+    photoFallback: "assets/car.png",
+    heading: "Vehicle (archive)",
+    files: {
+      vehicles: "vehicles",
+      trips: "trips",
+      stats: "stats",
+      history: "vehicle_history",
+    },
+  },
+};
+
+const DEFAULT_VEHICLE = "cls550";
+
 async function fetchJson(path) {
   const res = await fetch(`${path}?t=${Date.now()}`);
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
@@ -59,11 +94,38 @@ function noDataBanner(message) {
   return el;
 }
 
+function selectedVehicleId() {
+  const params = new URLSearchParams(location.search);
+  const query = params.get("vehicle");
+  if (query === "accord" || query === "cls550") return query;
+  const hash = (location.hash || "").replace("#", "");
+  if (hash === "accord" || hash === "cls550") return hash;
+  return DEFAULT_VEHICLE;
+}
+
+function writeVehicleQuery(vehicleId) {
+  const url = new URL(location.href);
+  url.searchParams.set("vehicle", vehicleId);
+  history.replaceState(null, "", url);
+}
+
 // ── Map state ────────────────────────────────────────────────────────────────
 let _map = null;
 let _routeLayerMap = new Map(); // transactionId → L.Polyline
 let _activeLayer = null;
 let _activeRow = null;
+
+function destroyMap() {
+  if (_map) {
+    _map.remove();
+    _map = null;
+  }
+  _routeLayerMap = new Map();
+  _activeLayer = null;
+  _activeRow = null;
+  const mapEl = document.getElementById("trip-map");
+  if (mapEl) mapEl.innerHTML = "";
+}
 
 function focusTrip(txId, layer, row) {
   if (_activeLayer) _activeLayer.setStyle({ color: "#58a6ff", weight: 2, opacity: 0.4 });
@@ -87,6 +149,7 @@ function initMap(trips, vehicles) {
   const mapEl = document.getElementById("trip-map");
   if (!mapEl || typeof L === "undefined") return;
 
+  destroyMap();
   _map = L.map("trip-map", { preferCanvas: true });
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -128,11 +191,22 @@ function initMap(trips, vehicles) {
 
   if (allLatLngs.length > 0) {
     _map.fitBounds(allLatLngs, { padding: [20, 20] });
+  } else {
+    _map.setView([27.95, -82.46], 10);
   }
+  setTimeout(() => _map && _map.invalidateSize(), 50);
 }
 
 // ── Date filter ──────────────────────────────────────────────────────────────
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function clearSection(section) {
+  if (!section) return;
+  section.style.display = "";
+  section.querySelectorAll(".table-filters, .no-data").forEach((el) => el.remove());
+  const tbody = section.querySelector("tbody");
+  if (tbody) tbody.innerHTML = "";
+}
 
 function attachDateFilters(section) {
   const rows = [...section.querySelectorAll("tbody tr[data-date]")];
@@ -197,6 +271,9 @@ function attachDateFilters(section) {
 // ── Render functions ─────────────────────────────────────────────────────────
 
 let _statsCache = null;
+let _rangeBound = false;
+let _store = null;
+let _activeVehicle = DEFAULT_VEHICLE;
 
 function renderSummaryForRange(stats, range) {
   const root = document.getElementById("summary");
@@ -258,30 +335,54 @@ function renderSummaryForRange(stats, range) {
   }
 }
 
-function renderSummary(stats) {
-  _statsCache = stats;
-  const hasTrips = ((stats.totals || {}).trips_all || 0) > 0;
-  if (!hasTrips) {
-    document.getElementById("summary").appendChild(noDataBanner("No trip history yet — will populate once the device records trips."));
-    return;
-  }
+function bindRangeButtons() {
+  if (_rangeBound) return;
+  _rangeBound = true;
   document.querySelectorAll(".trb").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".trb").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
-      renderSummaryForRange(_statsCache, btn.dataset.range);
+      renderSummaryForRange(_statsCache || { daily: [] }, btn.dataset.range);
     });
   });
+}
+
+function renderSummary(stats) {
+  _statsCache = stats;
+  bindRangeButtons();
+  document.querySelectorAll(".trb").forEach(b => b.classList.toggle("active", b.dataset.range === "all"));
+  const hasTrips = ((stats.totals || {}).trips_all || 0) > 0 || (stats.daily || []).length > 0;
+  if (!hasTrips) {
+    const root = document.getElementById("summary");
+    root.innerHTML = "";
+    root.appendChild(noDataBanner("No trip history yet — this view will populate once the device records trips for this vehicle."));
+    return;
+  }
   renderSummaryForRange(stats, "all");
 }
 
-function renderVehicles(vehicles) {
+function vehiclePhoto(fleet, vehicle) {
+  const img = document.createElement("img");
+  img.src = fleet.photo;
+  img.alt = fleet.displayName;
+  img.addEventListener("error", () => {
+    if (img.src.indexOf(fleet.photoFallback) === -1) img.src = fleet.photoFallback;
+  });
+  return img;
+}
+
+function renderVehicles(vehicles, fleet) {
   const root = document.getElementById("vehicles");
-  if (!vehicles.length) {
-    root.appendChild(noDataBanner("No vehicles returned."));
-    return;
-  }
-  for (const v of vehicles) {
+  root.innerHTML = "";
+  document.getElementById("vehicles-heading").textContent = fleet.heading;
+  const list = vehicles.length ? vehicles : [{
+    vin: fleet.vin,
+    nickName: fleet.shortName,
+    model: {},
+    stats: {},
+    awaitingFirstReport: fleet.id === "cls550",
+  }];
+  for (const v of list) {
     const stats = v.stats || {};
     const loc = stats.location || {};
     const mil = stats.mil || {};
@@ -289,18 +390,22 @@ function renderVehicles(vehicles) {
     const make = modelObj.make || "";
     const name = modelObj.name || "";
     const year = modelObj.year || "";
-    const displayName = v.nickName || [year, make, name].filter(Boolean).join(" ") || "Vehicle";
-    const milStatus = mil.milOn ? '<span class="badge bad">MIL ON</span>' : '<span class="badge ok">MIL OK</span>';
-    const running = stats.isRunning ? '<span class="badge ok">Running</span>' : '<span class="badge warn">Parked</span>';
+    const displayName = [year, make, name].filter(Boolean).join(" ") || v.nickName || fleet.displayName;
+    const awaiting = !!v.awaitingFirstReport;
+    const milStatus = awaiting
+      ? '<span class="badge warn">Awaiting report</span>'
+      : (mil.milOn ? '<span class="badge bad">MIL ON</span>' : '<span class="badge ok">MIL OK</span>');
+    const running = awaiting
+      ? ""
+      : (stats.isRunning ? '<span class="badge ok">Running</span>' : '<span class="badge warn">Parked</span>');
     const fuel = stats.fuelLevel != null ? `${fmtNum(stats.fuelLevel, 1)}%` : "—";
     const odo = stats.odometer != null ? `${fmtNum(stats.odometer, 0)} mi` : "—";
     const speed = stats.speed != null ? `${fmtNum(stats.speed, 1)} mph` : "—";
     const heading = loc.heading != null ? `${fmtNum(loc.heading, 0)}°` : "—";
-    const lastSeen = fmtDate(stats.lastUpdated);
+    const lastSeen = awaiting ? "Waiting for the first report from this vehicle" : fmtDate(stats.lastUpdated);
     const lat = loc.lat ?? loc.latitude;
     const lon = loc.lon ?? loc.longitude;
     const mapUrl = lat && lon ? `https://www.google.com/maps/search/?api=1&query=${lat},${lon}` : "";
-    const mapLink = mapUrl ? `<a href="${mapUrl}" target="_blank" rel="noopener">View on map</a>` : "";
 
     const dtcList = mil.qualifiedDtcList || [];
     const dtcHtml = dtcList.length
@@ -309,15 +414,17 @@ function renderVehicles(vehicles) {
 
     const el = document.createElement("div");
     el.className = "vehicle-card";
-    el.innerHTML = `
-      <div class="vehicle-card-photo">
-        <img src="assets/car.png" alt="Vehicle" />
-      </div>
+    const photoWrap = document.createElement("div");
+    photoWrap.className = "vehicle-card-photo";
+    photoWrap.appendChild(vehiclePhoto(fleet, v));
+    el.appendChild(photoWrap);
+    const rest = document.createElement("div");
+    rest.innerHTML = `
       <div class="vehicle-card-header">
         <div class="vehicle-card-info">
-          <div class="vehicle-name">${[year, make, name].filter(Boolean).join(" ") || displayName}</div>
+          <div class="vehicle-name">${displayName}</div>
           <div class="vehicle-badges">${milStatus}${running}</div>
-          <div class="vehicle-vin">VIN: ${v.vin || "—"}</div>
+          <div class="vehicle-vin">VIN: ${v.vin || fleet.vin || "—"}</div>
           ${dtcHtml}
         </div>
       </div>
@@ -344,10 +451,18 @@ function renderVehicles(vehicles) {
         ${mapUrl ? `<a href="${mapUrl}" target="_blank" rel="noopener" style="font-size:0.82rem;">View on map →</a>` : ""}
       </div>
     `;
+    while (rest.firstChild) el.appendChild(rest.firstChild);
     root.appendChild(el);
   }
 }
 
+function destroyCharts() {
+  if (typeof Chart === "undefined") return;
+  document.querySelectorAll("canvas").forEach((canvas) => {
+    const chart = Chart.getChart(canvas);
+    if (chart) chart.destroy();
+  });
+}
 
 function lineChart(canvasId, labels, datasets) {
   const ctx = document.getElementById(canvasId);
@@ -388,10 +503,12 @@ function barChart(canvasId, labels, data, label, color) {
 function renderCharts(stats) {
   const daily = stats.daily || [];
   const section = document.getElementById("charts-section");
+  destroyCharts();
   if (!daily.length) {
     section.style.display = "none";
     return;
   }
+  section.style.display = "";
   const labels = daily.map((d) => d.date);
   lineChart("milesChart", labels, [{
     label: "Miles", data: daily.map((d) => d.miles), borderColor: "#58a6ff", backgroundColor: "rgba(88,166,255,0.2)", tension: 0.3, fill: true,
@@ -439,7 +556,12 @@ function renderCharts(stats) {
 
 function renderPatterns(trips) {
   const section = document.getElementById("patterns-section");
-  if (!section || !trips.length) { if (section) section.style.display = "none"; return; }
+  if (!section) return;
+  if (!trips.length) {
+    section.style.display = "none";
+    return;
+  }
+  section.style.display = "";
 
   const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const dowTrips = new Array(7).fill(0);
@@ -478,6 +600,7 @@ function renderPatterns(trips) {
 
 function renderDaily(stats) {
   const section = document.getElementById("daily-section");
+  clearSection(section);
   const rows = [...(stats.daily || [])].reverse();
   if (!rows.length) {
     section.style.display = "none";
@@ -506,6 +629,7 @@ function renderDaily(stats) {
 
 function renderHistory(history) {
   const section = document.getElementById("history-section");
+  clearSection(section);
   if (!history.length) {
     section.style.display = "none";
     return;
@@ -537,6 +661,7 @@ function renderHistory(history) {
 
 function renderTrips(trips) {
   const section = document.getElementById("trips-section");
+  clearSection(section);
   if (!trips.length) {
     section.style.display = "none";
     return;
@@ -590,32 +715,97 @@ function renderTrips(trips) {
   attachDateFilters(section);
 }
 
-async function renderDashboard(key) {
-  let vehicles, trips, stats, history;
-  if (key) {
-    [vehicles, trips, stats, history] = await Promise.all([
-      fetchEncrypted("data/vehicles.json.enc", key),
-      fetchEncrypted("data/trips.json.enc", key),
-      fetchEncrypted("data/stats.json.enc", key),
-      fetchEncrypted("data/vehicle_history.json.enc", key).catch(() => ({ history: [] })),
+function emptyVehicleBundle(fleet) {
+  return {
+    vehicles: { vehicles: [{ vin: fleet.vin, nickName: fleet.shortName, model: {}, stats: {}, awaitingFirstReport: fleet.id === "cls550" }] },
+    trips: { trips: [] },
+    stats: { totals: { trips_all: 0 }, daily: [], updated_at: null },
+    history: { history: [] },
+  };
+}
+
+async function loadBundle(fleet, key) {
+  const suffix = key ? ".json.enc" : ".json";
+  const read = (name) => key
+    ? fetchEncrypted(`data/${name}${suffix}`, key)
+    : fetchJson(`data/${name}${suffix}`);
+  try {
+    const [vehicles, trips, stats, history] = await Promise.all([
+      read(fleet.files.vehicles),
+      read(fleet.files.trips),
+      read(fleet.files.stats),
+      read(fleet.files.history).catch(() => ({ history: [] })),
     ]);
-  } else {
-    [vehicles, trips, stats, history] = await Promise.all([
-      fetchJson("data/vehicles.json"),
-      fetchJson("data/trips.json"),
-      fetchJson("data/stats.json"),
-      fetchJson("data/vehicle_history.json").catch(() => ({ history: [] })),
-    ]);
+    return { vehicles, trips, stats, history };
+  } catch (err) {
+    if (fleet.id === "cls550") {
+      console.warn("CLS 550 data not available yet:", err);
+      return emptyVehicleBundle(fleet);
+    }
+    throw err;
   }
-  document.getElementById("updated").textContent = `Last updated: ${fmtDate(stats.updated_at)}`;
-  renderSummary(stats);
-  renderVehicles(vehicles.vehicles || []);
-  initMap(trips.trips || [], vehicles.vehicles || []);
-  renderCharts(stats);
-  renderPatterns(trips.trips || []);
-  renderDaily(stats);
-  renderHistory(history.history || []);
-  renderTrips(trips.trips || []);
+}
+
+function setActiveTab(vehicleId) {
+  document.querySelectorAll(".vehicle-tab").forEach((btn) => {
+    const on = btn.dataset.vehicle === vehicleId;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  });
+}
+
+function renderActiveVehicle() {
+  if (!_store) return;
+  const fleet = FLEET[_activeVehicle] || FLEET[DEFAULT_VEHICLE];
+  const bundle = _store[fleet.id] || emptyVehicleBundle(fleet);
+  document.getElementById("page-title").textContent = "Adam's Bouncie";
+  document.getElementById("vehicle-subtitle").textContent = fleet.displayName;
+  document.title = `${fleet.shortName} · Adam's Bouncie`;
+  document.getElementById("updated").textContent = `Last updated: ${fmtDate(bundle.stats.updated_at || _store.updated_at)}`;
+  setActiveTab(fleet.id);
+  renderSummary(bundle.stats || {});
+  renderVehicles(bundle.vehicles.vehicles || [], fleet);
+  initMap(bundle.trips.trips || [], bundle.vehicles.vehicles || []);
+  renderCharts(bundle.stats || {});
+  renderPatterns(bundle.trips.trips || []);
+  renderDaily(bundle.stats || {});
+  renderHistory(bundle.history.history || []);
+  renderTrips(bundle.trips.trips || []);
+}
+
+function bindVehicleSwitcher() {
+  document.querySelectorAll(".vehicle-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.vehicle;
+      if (!FLEET[next] || next === _activeVehicle) return;
+      _activeVehicle = next;
+      writeVehicleQuery(next);
+      renderActiveVehicle();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+  window.addEventListener("popstate", () => {
+    const next = selectedVehicleId();
+    if (next !== _activeVehicle) {
+      _activeVehicle = next;
+      renderActiveVehicle();
+    }
+  });
+}
+
+async function renderDashboard(key) {
+  const [accord, cls550] = await Promise.all([
+    loadBundle(FLEET.accord, key),
+    loadBundle(FLEET.cls550, key),
+  ]);
+  _store = {
+    accord,
+    cls550,
+    updated_at: cls550.stats.updated_at || accord.stats.updated_at,
+  };
+  _activeVehicle = selectedVehicleId();
+  bindVehicleSwitcher();
+  renderActiveVehicle();
 }
 
 // ── Auth gate ────────────────────────────────────────────────────────────────

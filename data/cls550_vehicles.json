@@ -1,0 +1,20 @@
+{
+  "vehicles": [
+    {
+      "model": {
+        "make": "Mercedes-Benz",
+        "name": "CLS 550 4MATIC",
+        "year": 2016
+      },
+      "nickName": "CLS 550",
+      "vin": "WDDLJ9BB2GA167645",
+      "imei": "865612071401950",
+      "apiVin": "1HGCY2F56PA059578",
+      "vehicleId": "cls550",
+      "stats": {},
+      "awaitingFirstReport": true,
+      "checkedAt": "2026-12-19T21:49:23.212395+00:00"
+    }
+  ],
+  "updated_at": "2026-12-19T21:49:23.212395+00:00"
+}
