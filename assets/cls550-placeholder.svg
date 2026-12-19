@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="232" viewBox="0 0 640 232" role="img" aria-label="2016 Mercedes-Benz CLS 550 photo placeholder">
+  <rect width="640" height="232" fill="#05080d"/>
+  <rect x="16" y="16" width="608" height="200" rx="12" fill="#0c1420" stroke="#1a2535"/>
+  <g fill="none" stroke="#d9e6f2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.9">
+    <path d="M118 148c8-28 28-46 62-52 22-18 58-30 108-32 48-2 92 10 124 30 28 8 52 22 64 42"/>
+    <path d="M112 150h372c10 0 18 8 18 16v8H96v-10c0-8 7-14 16-14z"/>
+    <path d="M198 96c18-16 46-26 86-28 40-2 78 8 104 26"/>
+    <circle cx="176" cy="168" r="22"/>
+    <circle cx="430" cy="168" r="22"/>
+    <circle cx="176" cy="168" r="9"/>
+    <circle cx="430" cy="168" r="9"/>
+  </g>
+  <text x="320" y="208" text-anchor="middle" fill="#8fb0cc" font-family="Segoe UI, system-ui, sans-serif" font-size="13">White CLS 550 photo coming soon</text>
+</svg>

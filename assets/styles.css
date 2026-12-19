@@ -58,10 +58,52 @@ header, section, footer {
 
 header {
   padding-bottom: 0.5rem;
-  display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap;
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 1rem; flex-wrap: wrap;
 }
+.header-copy { min-width: 0; }
 header h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; }
+#vehicle-subtitle { color: var(--text); margin: 0.2rem 0 0; font-size: 0.95rem; font-weight: 600; }
 header p, footer p { color: var(--muted); margin: 0; font-size: 0.875rem; }
+
+.vehicle-switcher {
+  display: flex;
+  gap: 0.35rem;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.3rem;
+  min-width: min(100%, 340px);
+}
+.vehicle-tab {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-radius: 9px;
+  padding: 0.55rem 0.85rem;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.vehicle-tab-kicker {
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.vehicle-tab-name { font-size: 0.88rem; font-weight: 700; color: inherit; }
+.vehicle-tab:hover { color: var(--text); }
+.vehicle-tab.active {
+  background: var(--accent);
+  color: #000;
+  box-shadow: 0 0 10px rgba(0,229,255,0.4);
+}
+.vehicle-tab.active .vehicle-tab-kicker { color: rgba(0,0,0,0.7); }
 
 /* ── Section headings ──────────────────────────────────────────────────── */
 h2 {
@@ -386,4 +428,20 @@ footer {
   border-top: 1px solid var(--border);
   margin-top: 1rem;
   padding-top: 1.25rem;
+}
+
+@media (max-width: 720px) {
+  header, section, footer { padding-left: 1rem; padding-right: 1rem; }
+  header { align-items: stretch; }
+  .vehicle-switcher { width: 100%; }
+  #vehicles-section #vehicles { grid-template-columns: 1fr; }
+  .vehicle-card-stats { grid-template-columns: repeat(2, 1fr); }
+  .vehicle-stat:nth-child(2) { border-right: 0; }
+  .vehicle-stat:nth-child(1),
+  .vehicle-stat:nth-child(2) { border-bottom: 1px solid var(--border); }
+  .charts { grid-template-columns: 1fr; }
+  .chart-card { height: 240px; }
+  #trip-map { height: 360px; }
+  .time-range-btns { width: 100%; overflow-x: auto; }
+  .section-header-row { align-items: stretch; }
 }

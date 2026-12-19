@@ -11,16 +11,21 @@ and is committed back to the repo. Subsequent runs read from there — no
 secret updates or GH_PAT required.
 
 Outputs (all kept indefinitely, day-by-day):
-    data/vehicles.json          latest vehicle snapshot
-    data/trips.json             every trip ever seen (deduped, full history)
-    data/vehicle_history.json   one row per (date, vehicle): end-of-day stats
-    data/stats.json             per-day aggregates over all-time + summary
-    data/last_updated.json      metadata
-    data/oauth.json             persisted OAuth state (NOT served by Pages)
+    data/vehicles.json                 Honda Accord archive snapshot (frozen)
+    data/trips.json                    Honda Accord trips (append-only)
+    data/vehicle_history.json          Honda Accord daily snapshots (frozen)
+    data/stats.json                    Honda Accord aggregates
+    data/cls550_vehicles.json          CLS 550 current snapshot
+    data/cls550_trips.json             CLS 550 trips from 2026-12-19 onward
+    data/cls550_vehicle_history.json   CLS 550 daily snapshots
+    data/cls550_stats.json             CLS 550 aggregates
+    data/last_updated.json             metadata
+    data/oauth.json                    persisted OAuth state (NOT served by Pages)
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -28,6 +33,19 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fleet import (
+    HONDA_DATA_FILES,
+    MERCEDES_DATA_FILES,
+    append_unseen_honda_trips,
+    mercedes_identity_vehicle,
+    merge_trips,
+    pick_device_vehicle,
+    split_fresh_trips,
+    trip_start,
+    update_mercedes_history,
+)
 
 API_BASE = "https://api.bouncie.dev/v1"
 TOKEN_URL = "https://auth.bouncie.com/oauth/token"
@@ -37,7 +55,16 @@ DASHBOARD_PASSWORD = os.environ.get("DASHBOARD_PASSWORD")
 
 # Files to encrypt (relative to DATA_DIR); last_updated.json stays plain so the
 # login screen can show the "last updated" timestamp without the password.
-_ENCRYPT_FILES = ["vehicles.json", "trips.json", "stats.json", "vehicle_history.json"]
+_ENCRYPT_FILES = [
+    "vehicles.json",
+    "trips.json",
+    "stats.json",
+    "vehicle_history.json",
+    "cls550_vehicles.json",
+    "cls550_trips.json",
+    "cls550_stats.json",
+    "cls550_vehicle_history.json",
+]
 
 
 def encrypt_data_files(password: str) -> str:
@@ -58,6 +85,8 @@ def encrypt_data_files(password: str) -> str:
             (DATA_DIR / (name + ".enc")).write_bytes(iv + ciphertext)
     print("Encrypted data files written.")
     return base64.b64encode(salt).decode()
+
+
 TRIP_LOOKBACK_DAYS = 28  # how far back to query the API per run; older trips already on disk are preserved
 TRIP_WINDOW_DAYS = 7    # max window per single API request (Bouncie enforces ≤1 week)
 
@@ -184,59 +213,8 @@ def load_json(name: str, default):
         return default
 
 
-def merge_trips(existing: list[dict], fresh: list[dict]) -> list[dict]:
-    by_id: dict[str, dict] = {}
-    for trip in existing + fresh:
-        key = trip.get("transactionId") or trip.get("id") or f"{trip.get('startTime')}|{trip.get('imei')}"
-        by_id[key] = trip
-    out = list(by_id.values())
-    out.sort(key=lambda t: t.get("startTime") or "", reverse=True)
-    return out
-
-
-def trip_start(t: dict) -> datetime | None:
-    s = t.get("startTime") or t.get("start_ts")
-    if not s:
-        return None
-    try:
-        return datetime.fromisoformat(s.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
-def update_vehicle_history(existing: list[dict], vehicles: list[dict]) -> list[dict]:
-    """Append/update one row per (date, imei) with the current vehicle stats."""
-    today = datetime.now(timezone.utc).date().isoformat()
-    by_key: dict[tuple[str, str], dict] = {(r["date"], r["imei"]): r for r in existing if "date" in r and "imei" in r}
-    for v in vehicles:
-        imei = v.get("imei")
-        if not imei:
-            continue
-        stats = v.get("stats") or {}
-        loc = stats.get("location") or {}
-        model_obj = v.get("model") or {}
-        row = {
-            "date": today,
-            "imei": imei,
-            "nickName": v.get("nickName"),
-            "vin": v.get("vin"),
-            "make": model_obj.get("make"),
-            "model": model_obj.get("name"),
-            "year": model_obj.get("year"),
-            "odometer": stats.get("odometer"),
-            "fuelLevel": stats.get("fuelLevel"),
-            "isRunning": stats.get("isRunning"),
-            "battery": (stats.get("battery") or {}).get("status") or (stats.get("battery") or {}).get("level"),
-            "milOn": (stats.get("mil") or {}).get("milOn"),
-            "speed": stats.get("speed"),
-            "heading": loc.get("heading"),
-            "lat": loc.get("lat"),
-            "lon": loc.get("lon"),
-            "lastUpdated": stats.get("lastUpdated"),
-        }
-        by_key[(today, imei)] = row
-    rows = sorted(by_key.values(), key=lambda r: (r["date"], r.get("imei") or ""), reverse=True)
-    return rows
+def write_json(name: str, payload: dict) -> None:
+    (DATA_DIR / name).write_text(json.dumps(payload, indent=2))
 
 
 def compute_stats(vehicles: list[dict], trips: list[dict]) -> dict:
@@ -323,8 +301,139 @@ def compute_stats(vehicles: list[dict], trips: list[dict]) -> dict:
     }
 
 
+def fetch_trips_for_imei(token: str, imei: str, now: datetime) -> list[dict]:
+    lookback_start = now - timedelta(days=TRIP_LOOKBACK_DAYS)
+    fresh_trips: list[dict] = []
+    window_end = now
+    while window_end > lookback_start:
+        window_start = max(window_end - timedelta(days=TRIP_WINDOW_DAYS), lookback_start)
+        try:
+            trips = api_get(
+                token,
+                "/trips",
+                params={
+                    "imei": imei,
+                    "gpsFormat": "geojson",
+                    "starts-after": window_start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "ends-before": window_end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                },
+            )
+            if isinstance(trips, dict):
+                trips = trips.get("trips") or trips.get("data") or []
+            for t in trips:
+                t.setdefault("imei", imei)
+            fresh_trips.extend(trips)
+            print(f"  Fetched {len(trips)} trips for {imei} {window_start.date()}–{window_end.date()}")
+        except requests.HTTPError as e:
+            print(f"::error::Trips {imei} {window_start.date()}–{window_end.date()}: {e}")
+            break
+        window_end = window_start
+    return fresh_trips
+
+
+def apply_fleet_update(
+    api_vehicles: list[dict],
+    fresh_trips: list[dict],
+    now: datetime,
+    *,
+    dry_run: bool = False,
+) -> dict:
+    """Attribute API payloads to Honda vs CLS 550 and persist Mercedes files.
+
+    Honda vehicles.json and vehicle_history.json are never rewritten.
+    Honda trips.json is append-only for previously unseen pre-cutoff trips.
+    """
+    honda_trips_doc = load_json("trips.json", {}) or {}
+    honda_trips = list(honda_trips_doc.get("trips") or [])
+    honda_vehicles_doc = load_json("vehicles.json", {}) or {}
+    honda_vehicles = list(honda_vehicles_doc.get("vehicles") or [])
+
+    mercedes_trips_doc = load_json("cls550_trips.json", {}) or {}
+    mercedes_trips_existing = list(mercedes_trips_doc.get("trips") or [])
+    mercedes_history_doc = load_json("cls550_vehicle_history.json", {}) or {}
+    mercedes_history_existing = list(mercedes_history_doc.get("history") or [])
+
+    honda_fresh, mercedes_fresh = split_fresh_trips(fresh_trips)
+    honda_trips_next, honda_added = append_unseen_honda_trips(honda_trips, honda_fresh)
+    mercedes_trips = merge_trips(mercedes_trips_existing, mercedes_fresh)
+
+    api_vehicle = pick_device_vehicle(api_vehicles)
+    mercedes_vehicle = mercedes_identity_vehicle(api_vehicle, now=now)
+    mercedes_vehicles = [mercedes_vehicle]
+    mercedes_history = update_mercedes_history(mercedes_history_existing, mercedes_vehicle)
+    mercedes_stats = compute_stats(mercedes_vehicles, mercedes_trips)
+    updated_at = now.astimezone(timezone.utc).isoformat()
+
+    summary = {
+        "honda_trips": len(honda_trips_next),
+        "honda_trips_added": honda_added,
+        "mercedes_trips": len(mercedes_trips),
+        "mercedes_fresh": len(mercedes_fresh),
+        "api_vin": (api_vehicle or {}).get("vin"),
+        "mercedes_awaiting": mercedes_vehicle.get("awaitingFirstReport"),
+        "updated_at": updated_at,
+    }
+
+    if dry_run:
+        print("Dry run — Honda archive files were not written.")
+        print(json.dumps(summary, indent=2))
+        return summary
+
+    if honda_added:
+        write_json("trips.json", {"trips": honda_trips_next, "updated_at": updated_at})
+        honda_stats = compute_stats(honda_vehicles, honda_trips_next)
+        write_json("stats.json", {**honda_stats, "updated_at": updated_at})
+        print(f"Appended {honda_added} previously unseen pre-cutoff Honda trips.")
+    else:
+        print("Honda Accord archive unchanged.")
+
+    write_json("cls550_vehicles.json", {"vehicles": mercedes_vehicles, "updated_at": updated_at})
+    write_json("cls550_trips.json", {"trips": mercedes_trips, "updated_at": updated_at})
+    write_json("cls550_vehicle_history.json", {"history": mercedes_history, "updated_at": updated_at})
+    write_json("cls550_stats.json", {**mercedes_stats, "updated_at": updated_at})
+
+    salt_b64 = encrypt_data_files(DASHBOARD_PASSWORD) if DASHBOARD_PASSWORD else None
+    write_json("last_updated.json", {
+        "updated_at": updated_at,
+        "encrypted": bool(DASHBOARD_PASSWORD),
+        **({"salt": salt_b64} if salt_b64 else {}),
+    })
+
+    print(
+        f"Wrote CLS 550 snapshot: {len(mercedes_trips)} trips, "
+        f"{len(mercedes_history)} history rows at {updated_at} "
+        f"(API VIN: {summary['api_vin'] or '—'})"
+    )
+    return summary
+
+
+def seed_mercedes_files() -> None:
+    """Create empty CLS 550 snapshots if they are missing."""
+    now = datetime.now(timezone.utc)
+    if not (DATA_DIR / "cls550_vehicles.json").exists():
+        vehicle = mercedes_identity_vehicle({"imei": "865612071401950", "vin": "1HGCY2F56PA059578"}, now=now)
+        write_json("cls550_vehicles.json", {"vehicles": [vehicle], "updated_at": now.isoformat()})
+    if not (DATA_DIR / "cls550_trips.json").exists():
+        write_json("cls550_trips.json", {"trips": [], "updated_at": now.isoformat()})
+    if not (DATA_DIR / "cls550_vehicle_history.json").exists():
+        write_json("cls550_vehicle_history.json", {"history": [], "updated_at": now.isoformat()})
+    if not (DATA_DIR / "cls550_stats.json").exists():
+        stats = compute_stats([], [])
+        write_json("cls550_stats.json", {**stats, "updated_at": now.isoformat()})
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Fetch Bouncie data and attribute it by vehicle.")
+    parser.add_argument("--dry-run", action="store_true", help="Fetch and attribute without writing Honda or Mercedes files.")
+    parser.add_argument("--seed-only", action="store_true", help="Create missing CLS 550 JSON files and exit.")
+    args = parser.parse_args()
+
     DATA_DIR.mkdir(exist_ok=True)
+    seed_mercedes_files()
+    if args.seed_only:
+        print("Seeded CLS 550 data files.")
+        return
+
     token = get_access_token()
 
     vehicles = api_get(token, "/vehicles")
@@ -332,60 +441,22 @@ def main() -> None:
         vehicles = vehicles.get("vehicles") or vehicles.get("data") or []
 
     now = datetime.now(timezone.utc)
-    lookback_start = now - timedelta(days=TRIP_LOOKBACK_DAYS)
     fresh_trips: list[dict] = []
+    seen_imeis: set[str] = set()
     for v in vehicles:
         imei = v.get("imei")
-        if not imei:
+        if not imei or imei in seen_imeis:
             continue
+        seen_imeis.add(imei)
+        fresh_trips.extend(fetch_trips_for_imei(token, imei, now))
 
-        # Walk backwards in ≤7-day windows (Bouncie API enforces max 1-week per request)
-        window_end = now
-        while window_end > lookback_start:
-            window_start = max(window_end - timedelta(days=TRIP_WINDOW_DAYS), lookback_start)
-            try:
-                trips = api_get(
-                    token,
-                    "/trips",
-                    params={
-                        "imei": imei,
-                        "gpsFormat": "geojson",
-                        "starts-after": window_start.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                        "ends-before": window_end.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    },
-                )
-                if isinstance(trips, dict):
-                    trips = trips.get("trips") or trips.get("data") or []
-                for t in trips:
-                    t.setdefault("imei", imei)
-                fresh_trips.extend(trips)
-                print(f"  Fetched {len(trips)} trips for {imei} {window_start.date()}–{window_end.date()}")
-            except requests.HTTPError as e:
-                print(f"::error::Trips {imei} {window_start.date()}–{window_end.date()}: {e}")
-                break
-            window_end = window_start
+    apply_fleet_update(vehicles, fresh_trips, now, dry_run=args.dry_run)
 
-    existing_trips = (load_json("trips.json", {}) or {}).get("trips", [])
-    merged_trips = merge_trips(existing_trips, fresh_trips)
-
-    existing_history = (load_json("vehicle_history.json", {}) or {}).get("history", [])
-    history = update_vehicle_history(existing_history, vehicles)
-
-    stats = compute_stats(vehicles, merged_trips)
-    updated_at = datetime.now(timezone.utc).isoformat()
-
-    (DATA_DIR / "vehicles.json").write_text(json.dumps({"vehicles": vehicles, "updated_at": updated_at}, indent=2))
-    (DATA_DIR / "trips.json").write_text(json.dumps({"trips": merged_trips, "updated_at": updated_at}, indent=2))
-    (DATA_DIR / "vehicle_history.json").write_text(json.dumps({"history": history, "updated_at": updated_at}, indent=2))
-    (DATA_DIR / "stats.json").write_text(json.dumps({**stats, "updated_at": updated_at}, indent=2))
-    salt_b64 = encrypt_data_files(DASHBOARD_PASSWORD) if DASHBOARD_PASSWORD else None
-    (DATA_DIR / "last_updated.json").write_text(json.dumps({
-        "updated_at": updated_at,
-        "encrypted": bool(DASHBOARD_PASSWORD),
-        **({"salt": salt_b64} if salt_b64 else {}),
-    }, indent=2))
-
-    print(f"Wrote {len(vehicles)} vehicles, {len(merged_trips)} trips, {len(history)} history rows at {updated_at}")
+    # Honda archive files listed here so a future edit cannot silently drop them
+    # from the encryption set.
+    missing = [name for name in HONDA_DATA_FILES + MERCEDES_DATA_FILES if not (DATA_DIR / name).exists()]
+    if missing:
+        print(f"Warning: missing data files: {', '.join(missing)}")
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@
 
     <nav id="top-nav">
       <a href="#summary-section">Summary</a>
-      <a href="#vehicles-section">Vehicles</a>
+      <a href="#vehicles-section">Vehicle</a>
       <a href="#map-section">Map</a>
       <a href="#charts-section">Charts</a>
       <a href="#patterns-section">Patterns</a>
@@ -33,8 +33,21 @@
     </nav>
 
     <header>
-      <h1>Adam's Bouncie</h1>
-      <p id="updated">Loading…</p>
+      <div class="header-copy">
+        <h1 id="page-title">Adam's Bouncie</h1>
+        <p id="vehicle-subtitle">2016 Mercedes-Benz CLS 550 4MATIC</p>
+        <p id="updated">Loading…</p>
+      </div>
+      <div id="vehicle-switcher" class="vehicle-switcher" role="tablist" aria-label="Choose vehicle">
+        <button type="button" class="vehicle-tab active" role="tab" aria-selected="true" data-vehicle="cls550">
+          <span class="vehicle-tab-kicker">Current</span>
+          <span class="vehicle-tab-name">2016 CLS 550</span>
+        </button>
+        <button type="button" class="vehicle-tab" role="tab" aria-selected="false" data-vehicle="accord">
+          <span class="vehicle-tab-kicker">Archive</span>
+          <span class="vehicle-tab-name">2023 Accord</span>
+        </button>
+      </div>
     </header>
 
     <section id="summary-section">
@@ -51,13 +64,13 @@
     </section>
 
     <section id="vehicles-section">
-      <h2>Vehicles (current)</h2>
+      <h2 id="vehicles-heading">Vehicle (current)</h2>
       <div id="vehicles" class="grid"></div>
     </section>
 
     <section id="map-section">
       <h2>Trip routes map</h2>
-      <p class="sub">All recorded routes. Click any highlighted line or trip row to zoom into that drive.</p>
+      <p class="sub" id="map-sub">All recorded routes for this vehicle. Click any highlighted line or trip row to zoom into that drive.</p>
       <div id="trip-map"></div>
     </section>
 
@@ -77,7 +90,7 @@
 
     <section id="patterns-section">
       <h2>Driving patterns</h2>
-      <p class="sub">Aggregated across all recorded trips.</p>
+      <p class="sub">Aggregated across all recorded trips for this vehicle.</p>
       <div class="charts">
         <div class="chart-card"><canvas id="dowChart"></canvas></div>
         <div class="chart-card"><canvas id="hodChart"></canvas></div>
@@ -120,7 +133,7 @@
 
     <section id="trips-section">
       <h2>All trips</h2>
-      <p class="sub">Every trip ever recorded by the device.</p>
+      <p class="sub">Every trip recorded for this vehicle.</p>
       <div class="table-wrap">
         <table id="trips">
           <thead>

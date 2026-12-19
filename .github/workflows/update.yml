@@ -33,6 +33,9 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Test vehicle attribution
+        run: python scripts/test_fleet.py
+
       - name: Fetch Bouncie data
         id: fetch
         continue-on-error: true
@@ -87,10 +90,16 @@ jobs:
           cp data/last_updated.json _site/data/
           if [ -n "$DASHBOARD_PASSWORD" ]; then
             cp data/vehicles.json.enc data/trips.json.enc data/stats.json.enc \
-               data/vehicle_history.json.enc _site/data/
+               data/vehicle_history.json.enc \
+               data/cls550_vehicles.json.enc data/cls550_trips.json.enc \
+               data/cls550_stats.json.enc data/cls550_vehicle_history.json.enc \
+               _site/data/
           else
             cp data/vehicles.json data/trips.json data/stats.json \
-               data/vehicle_history.json _site/data/
+               data/vehicle_history.json \
+               data/cls550_vehicles.json data/cls550_trips.json \
+               data/cls550_stats.json data/cls550_vehicle_history.json \
+               _site/data/
           fi
 
       - name: Package site for Pages
