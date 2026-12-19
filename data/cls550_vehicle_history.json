@@ -12,15 +12,15 @@
       "year": 2016,
       "odometer": 38123,
       "fuelLevel": null,
-      "isRunning": null,
+      "isRunning": false,
       "battery": null,
       "milOn": null,
       "speed": null,
-      "heading": null,
-      "lat": null,
-      "lon": null,
-      "lastUpdated": "2026-12-19T21:37:23.607Z"
+      "heading": 254,
+      "lat": 27.251551,
+      "lon": -82.453756,
+      "lastUpdated": "2026-12-19T22:02:44.000Z"
     }
   ],
-  "updated_at": "2026-12-19T21:54:38.613965+00:00"
+  "updated_at": "2026-12-19T22:09:58.643820+00:00"
 }

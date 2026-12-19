@@ -12,12 +12,19 @@
       "apiVin": "WDDLJ9BB2GA167645",
       "vehicleId": "cls550",
       "stats": {
-        "lastUpdated": "2026-12-19T21:37:23.607Z",
-        "odometer": 38123
+        "lastUpdated": "2026-12-19T22:02:44.000Z",
+        "odometer": 38123,
+        "location": {
+          "lat": 27.251551,
+          "lon": -82.453756,
+          "heading": 254,
+          "address": "6275 Anise Dr, Sarasota, FL 34238, USA"
+        },
+        "isRunning": false
       },
       "awaitingFirstReport": false,
-      "checkedAt": "2026-12-19T21:54:38.613965+00:00"
+      "checkedAt": "2026-12-19T22:09:58.643820+00:00"
     }
   ],
-  "updated_at": "2026-12-19T21:54:38.613965+00:00"
+  "updated_at": "2026-12-19T22:09:58.643820+00:00"
 }
