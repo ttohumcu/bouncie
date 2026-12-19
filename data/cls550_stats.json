@@ -1,8 +1,8 @@
 {
   "totals": {
-    "trips_all": 0,
-    "trips_7d": 0,
-    "trips_30d": 0,
+    "trips_all": 1,
+    "trips_7d": 1,
+    "trips_30d": 1,
     "miles_all": 0.0,
     "miles_7d": 0.0,
     "miles_30d": 0.0,
@@ -16,7 +16,20 @@
     "idle_all": 0,
     "idle_7d": 0
   },
-  "daily": [],
-  "vehicle_count": 0,
-  "updated_at": "2026-12-19T21:49:23.212395+00:00"
+  "daily": [
+    {
+      "date": "2026-12-19",
+      "miles": 0.0,
+      "trips": 1,
+      "fuel": 0.0,
+      "hard_brakes": 0,
+      "hard_accels": 0,
+      "max_mph": 0.0,
+      "duration_min": 0.0,
+      "idle_min": 0.0,
+      "avg_mph": 0.0
+    }
+  ],
+  "vehicle_count": 1,
+  "updated_at": "2026-12-19T21:54:38.613965+00:00"
 }

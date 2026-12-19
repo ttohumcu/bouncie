@@ -9,12 +9,15 @@
       "nickName": "CLS 550",
       "vin": "WDDLJ9BB2GA167645",
       "imei": "865612071401950",
-      "apiVin": "1HGCY2F56PA059578",
+      "apiVin": "WDDLJ9BB2GA167645",
       "vehicleId": "cls550",
-      "stats": {},
-      "awaitingFirstReport": true,
-      "checkedAt": "2026-12-19T21:49:23.212395+00:00"
+      "stats": {
+        "lastUpdated": "2026-12-19T21:37:23.607Z",
+        "odometer": 38123
+      },
+      "awaitingFirstReport": false,
+      "checkedAt": "2026-12-19T21:54:38.613965+00:00"
     }
   ],
-  "updated_at": "2026-12-19T21:49:23.212395+00:00"
+  "updated_at": "2026-12-19T21:54:38.613965+00:00"
 }
