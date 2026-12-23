@@ -13,26 +13,26 @@
       "vehicleId": "cls550",
       "stats": {
         "localTimeZone": "-0500",
-        "lastUpdated": "2026-12-22T17:56:45.000Z",
-        "odometer": 38378.4,
+        "lastUpdated": "2026-12-23T03:52:00.000Z",
+        "odometer": 38388.9,
         "location": {
-          "lat": 27.26837,
-          "lon": -82.459397,
-          "heading": 350,
+          "lat": 27.251555,
+          "lon": -82.453709,
+          "heading": 1,
           "address": null
         },
-        "fuelLevel": 61.88814000698275,
+        "fuelLevel": 56.47058823529413,
         "isRunning": false,
         "speed": 0,
         "mil": {
           "milOn": false,
-          "lastUpdated": "2026-12-22T17:51:34.000Z",
+          "lastUpdated": "2026-12-23T03:02:14.000Z",
           "qualifiedDtcList": []
         }
       },
       "awaitingFirstReport": false,
-      "checkedAt": "2026-12-22T21:08:34.705548+00:00"
+      "checkedAt": "2026-12-23T03:52:59.394024+00:00"
     }
   ],
-  "updated_at": "2026-12-22T21:08:34.705548+00:00"
+  "updated_at": "2026-12-23T03:52:59.394024+00:00"
 }
