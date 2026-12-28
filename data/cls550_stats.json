@@ -1,20 +1,20 @@
 {
   "totals": {
-    "trips_all": 45,
+    "trips_all": 47,
     "trips_7d": 33,
-    "trips_30d": 45,
-    "miles_all": 221.0,
-    "miles_7d": 146.3,
-    "miles_30d": 221.0,
+    "trips_30d": 47,
+    "miles_all": 236.7,
+    "miles_7d": 157.0,
+    "miles_30d": 236.7,
     "fuel_all": 0.0,
     "fuel_7d": 0.0,
     "fuel_30d": 0.0,
-    "hard_brakes_all": 15,
-    "hard_accels_all": 51,
-    "hard_brakes_30d": 15,
-    "hard_accels_30d": 51,
-    "idle_all": 78,
-    "idle_7d": 57
+    "hard_brakes_all": 16,
+    "hard_accels_all": 57,
+    "hard_brakes_30d": 16,
+    "hard_accels_30d": 57,
+    "idle_all": 84,
+    "idle_7d": 59
   },
   "daily": [
     {
@@ -124,8 +124,20 @@
       "duration_min": 36.3,
       "idle_min": 6.8,
       "avg_mph": 27.0
+    },
+    {
+      "date": "2026-12-28",
+      "miles": 15.7,
+      "trips": 2,
+      "fuel": 0.0,
+      "hard_brakes": 1,
+      "hard_accels": 6,
+      "max_mph": 69.6,
+      "duration_min": 31.0,
+      "idle_min": 5.3,
+      "avg_mph": 36.9
     }
   ],
   "vehicle_count": 1,
-  "updated_at": "2026-12-27T23:22:09.762151+00:00"
+  "updated_at": "2026-12-28T03:43:46.626132+00:00"
 }
