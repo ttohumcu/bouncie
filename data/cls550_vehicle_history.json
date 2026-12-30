@@ -10,16 +10,16 @@
       "make": "Mercedes-Benz",
       "model": "CLS 550 4MATIC",
       "year": 2016,
-      "odometer": 38539.9,
+      "odometer": 38544.3,
       "fuelLevel": 99.6078431372549,
       "isRunning": false,
       "battery": "normal",
       "milOn": false,
       "speed": 0,
-      "heading": 15,
-      "lat": 27.268516,
-      "lon": -82.459351,
-      "lastUpdated": "2026-12-29T18:02:21.000Z"
+      "heading": 18,
+      "lat": 27.268605,
+      "lon": -82.45928,
+      "lastUpdated": "2026-12-29T22:46:42.000Z"
     },
     {
       "date": "2026-12-28",
@@ -232,5 +232,5 @@
       "lastUpdated": "2026-12-20T02:40:25.000Z"
     }
   ],
-  "updated_at": "2026-12-29T19:19:17.030372+00:00"
+  "updated_at": "2026-12-30T00:59:13.375098+00:00"
 }
