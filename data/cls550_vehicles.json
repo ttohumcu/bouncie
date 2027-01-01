@@ -13,20 +13,20 @@
       "vehicleId": "cls550",
       "stats": {
         "localTimeZone": "-0500",
-        "lastUpdated": "2027-01-01T02:39:56.000Z",
-        "odometer": 38610.8,
+        "lastUpdated": "2027-01-01T18:21:58.000Z",
+        "odometer": 38618.8,
         "location": {
-          "lat": 27.251542,
-          "lon": -82.453714,
-          "heading": 293,
-          "address": "6275 Anise Dr, Sarasota, FL 34238, USA"
+          "lat": 27.281923,
+          "lon": -82.53169,
+          "heading": 229,
+          "address": null
         },
-        "fuelLevel": 76.54950355163032,
+        "fuelLevel": 74.90196078431373,
         "isRunning": false,
         "speed": 0,
         "mil": {
           "milOn": false,
-          "lastUpdated": "2027-01-01T02:25:06.000Z",
+          "lastUpdated": "2027-01-01T18:07:01.000Z",
           "qualifiedDtcList": []
         },
         "battery": {
@@ -35,8 +35,8 @@
         }
       },
       "awaitingFirstReport": false,
-      "checkedAt": "2027-01-01T11:56:20.360575+00:00"
+      "checkedAt": "2027-01-01T19:15:21.109931+00:00"
     }
   ],
-  "updated_at": "2027-01-01T11:56:20.360575+00:00"
+  "updated_at": "2027-01-01T19:15:21.109931+00:00"
 }
