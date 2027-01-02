@@ -1,6 +1,27 @@
 {
   "history": [
     {
+      "date": "2027-01-02",
+      "imei": "865612071401950",
+      "vehicleId": "cls550",
+      "nickName": "CLS 550",
+      "vin": "WDDLJ9BB2GA167645",
+      "apiVin": "WDDLJ9BB2GA167645",
+      "make": "Mercedes-Benz",
+      "model": "CLS 550 4MATIC",
+      "year": 2016,
+      "odometer": 38649.3,
+      "fuelLevel": 64.00020351981837,
+      "isRunning": false,
+      "battery": "normal",
+      "milOn": false,
+      "speed": 0,
+      "heading": 273,
+      "lat": 27.251597,
+      "lon": -82.453688,
+      "lastUpdated": "2027-01-02T03:11:07.000Z"
+    },
+    {
       "date": "2027-01-01",
       "imei": "865612071401950",
       "vehicleId": "cls550",
@@ -295,5 +316,5 @@
       "lastUpdated": "2026-12-20T02:40:25.000Z"
     }
   ],
-  "updated_at": "2027-01-02T00:57:44.528221+00:00"
+  "updated_at": "2027-01-02T10:57:12.140650+00:00"
 }
